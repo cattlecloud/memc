@@ -5,6 +5,7 @@ package iopool
 
 import (
 	"sync"
+	"time"
 )
 
 type mockConn struct {
@@ -15,6 +16,7 @@ type mockConn struct {
 	errOnRead  error
 	errOnWrite error
 	errOnClose error
+	deadline   time.Time
 }
 
 func (mc *mockConn) Read([]byte) (int, error) {
@@ -31,6 +33,11 @@ func (mc *mockConn) Close() error {
 	return mc.errOnClose
 }
 
+func (mc *mockConn) SetDeadline(t time.Time) error {
+	mc.deadline = t
+	return nil
+}
+
 func newMockConn(reads, writes []string) *mockConn {
 	return &mockConn{
 		setReads:  reads,
@@ -38,9 +45,9 @@ func newMockConn(reads, writes []string) *mockConn {
 	}
 }
 
-func mockConnections(connections ...*mockConn) func(string) (Connection, error) {
+func mockConnections(connections ...*mockConn) func(string, time.Duration) (Connection, error) {
 	i := 0
-	return func(string) (Connection, error) {
+	return func(string, time.Duration) (Connection, error) {
 		next := connections[i]
 		i++
 		next.sequence = i

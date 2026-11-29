@@ -42,4 +42,4 @@ lint: vet
 # locally install build dependencies
 [group('build')]
 init:
-    go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.0
+    go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0

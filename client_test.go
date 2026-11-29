@@ -15,8 +15,44 @@ import (
 func Test_SetDialTimeout(t *testing.T) {
 	t.Parallel()
 
-	c := New(nil, SetDialTimeout(4*time.Second))
-	must.Eq(t, 4*time.Second, c.timeout)
+	t.Run("positive", func(t *testing.T) {
+		c := New(nil, SetDialTimeout(4*time.Second))
+		must.Eq(t, 4*time.Second, c.timeout)
+	})
+
+	t.Run("zero", func(t *testing.T) {
+		c := New(nil, SetDialTimeout(0))
+		must.Eq(t, defaultDialTimeout, c.timeout)
+	})
+
+	t.Run("negative", func(t *testing.T) {
+		c := New(nil, SetDialTimeout(-time.Second))
+		must.Eq(t, defaultDialTimeout, c.timeout)
+	})
+}
+
+func Test_SetIOTimeout(t *testing.T) {
+	t.Parallel()
+
+	t.Run("default", func(t *testing.T) {
+		c := New(nil)
+		must.Zero(t, c.iotimeout)
+	})
+
+	t.Run("positive", func(t *testing.T) {
+		c := New(nil, SetIOTimeout(10*time.Second))
+		must.Eq(t, 10*time.Second, c.iotimeout)
+	})
+
+	t.Run("zero", func(t *testing.T) {
+		c := New(nil, SetIOTimeout(0))
+		must.Zero(t, c.iotimeout)
+	})
+
+	t.Run("negative", func(t *testing.T) {
+		c := New(nil, SetIOTimeout(-time.Second))
+		must.Zero(t, c.iotimeout)
+	})
 }
 
 func Test_SetDefaultTTL(t *testing.T) {

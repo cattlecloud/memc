@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/shoenig/test/must"
 )
@@ -32,11 +33,22 @@ func TestBuffer_SetHealth(t *testing.T) {
 	})
 }
 
+func TestBuffer_SetDeadline(t *testing.T) {
+	t.Parallel()
+
+	mc := newMockConn(nil, nil)
+	b := newBuffer(mc)
+
+	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	must.NoError(t, b.SetDeadline(when))
+	must.Eq(t, when, mc.deadline)
+}
+
 func TestPool_get(t *testing.T) {
 	t.Parallel()
 
 	t.Run("closed", func(t *testing.T) {
-		p := newPool("10.0.0.1", 1)
+		p := newPool("10.0.0.1", 1, time.Second)
 		p.openf = mockConnections(
 			newMockConn(nil, nil),
 		)
@@ -47,7 +59,7 @@ func TestPool_get(t *testing.T) {
 	})
 
 	t.Run("normal", func(t *testing.T) {
-		p := newPool("10.0.0.1", 1)
+		p := newPool("10.0.0.1", 1, time.Second)
 		p.openf = mockConnections(
 			newMockConn(nil, nil),
 		)
@@ -57,7 +69,7 @@ func TestPool_get(t *testing.T) {
 	})
 
 	t.Run("second", func(t *testing.T) {
-		p := newPool("10.0.0.1", 1)
+		p := newPool("10.0.0.1", 1, time.Second)
 		p.openf = mockConnections(
 			newMockConn(nil, nil),
 			newMockConn(nil, nil),
@@ -71,13 +83,28 @@ func TestPool_get(t *testing.T) {
 		must.NoError(t, err)
 		must.NotNil(t, c)
 	})
+
+	t.Run("timeout", func(t *testing.T) {
+		p := newPool("10.0.0.1", 1, 7*time.Second)
+
+		var captured time.Duration
+		p.openf = func(_ string, timeout time.Duration) (Connection, error) {
+			captured = timeout
+			return newMockConn(nil, nil), nil
+		}
+
+		c, err := p.get()
+		must.NoError(t, err)
+		must.NotNil(t, c)
+		must.Eq(t, 7*time.Second, captured)
+	})
 }
 
 func TestPool_free(t *testing.T) {
 	t.Parallel()
 
 	t.Run("closed", func(t *testing.T) {
-		p := newPool("10.0.0.1", 1)
+		p := newPool("10.0.0.1", 1, time.Second)
 		p.openf = mockConnections(
 			newMockConn(nil, nil),
 		)
@@ -91,7 +118,7 @@ func TestPool_free(t *testing.T) {
 	})
 
 	t.Run("full", func(t *testing.T) {
-		p := newPool("10.0.0.1", 2)
+		p := newPool("10.0.0.1", 2, time.Second)
 		p.openf = mockConnections(
 			newMockConn(nil, nil),
 			newMockConn(nil, nil),
@@ -124,7 +151,7 @@ func TestPool_free(t *testing.T) {
 	})
 
 	t.Run("failure", func(t *testing.T) {
-		p := newPool("10.0.0.1", 2)
+		p := newPool("10.0.0.1", 2, time.Second)
 		p.openf = mockConnections(
 			newMockConn(nil, nil),
 		)
@@ -166,7 +193,7 @@ func TestCollection_pick_distribution(t *testing.T) {
 func TestCollection_GetReturn(t *testing.T) {
 	t.Parallel()
 
-	p := newPool("10.0.0.1", 1)
+	p := newPool("10.0.0.1", 1, time.Second)
 	p.openf = mockConnections(
 		newMockConn(nil, nil),
 	)
@@ -184,7 +211,7 @@ func TestCollection_GetReturn(t *testing.T) {
 func TestCollection_GetCloseReturn(t *testing.T) {
 	t.Parallel()
 
-	p := newPool("10.0.0.1", 1)
+	p := newPool("10.0.0.1", 1, time.Second)
 	p.openf = mockConnections(
 		newMockConn(nil, nil),
 	)
