@@ -6,7 +6,6 @@ package iopool
 import (
 	"bufio"
 	"errors"
-	"io"
 	"net"
 	"strings"
 	"sync/atomic"
@@ -33,12 +32,16 @@ type Connection interface {
 
 	// Close closes the connection.
 	Close() error
+
+	// SetDeadline sets the read and write deadlines associated with the
+	// connection.
+	SetDeadline(t time.Time) error
 }
 
 type Buffer struct {
 	*bufio.Reader
 	*bufio.Writer
-	io.Closer
+	conn    Connection
 	failure *atomic.Bool
 }
 
@@ -46,9 +49,19 @@ func newBuffer(conn Connection) *Buffer {
 	return &Buffer{
 		Reader:  bufio.NewReader(conn),
 		Writer:  bufio.NewWriter(conn),
-		Closer:  conn,
+		conn:    conn,
 		failure: new(atomic.Bool),
 	}
+}
+
+// Close closes the underlying connection.
+func (b *Buffer) Close() error {
+	return b.conn.Close()
+}
+
+// SetDeadline sets the read and write deadlines on the underlying connection.
+func (b *Buffer) SetDeadline(t time.Time) error {
+	return b.conn.SetDeadline(t)
 }
 
 func (b *Buffer) SetHealth(err error) {
@@ -57,10 +70,10 @@ func (b *Buffer) SetHealth(err error) {
 	}
 }
 
-func New(instances []string, idle int) *Collection {
+func New(instances []string, idle int, timeout time.Duration) *Collection {
 	pools := make([]*pool, 0, len(instances))
 	for _, instance := range instances {
-		pools = append(pools, newPool(instance, idle))
+		pools = append(pools, newPool(instance, idle, timeout))
 	}
 	return &Collection{pools: pools}
 }
@@ -110,13 +123,15 @@ type pool struct {
 	address   string
 	available stacks.Stack[*Buffer]
 	idle      int
-	openf     func(string) (Connection, error)
+	timeout   time.Duration
+	openf     func(string, time.Duration) (Connection, error)
 }
 
-func newPool(address string, idle int) *pool {
+func newPool(address string, idle int, timeout time.Duration) *pool {
 	return &pool{
 		address:   address,
 		idle:      idle,
+		timeout:   timeout,
 		openf:     open,
 		available: stacks.Simple[*Buffer](),
 	}
@@ -138,7 +153,7 @@ func (p *pool) get() (*Buffer, error) {
 	}
 
 	if p.available.Empty() {
-		conn, err := p.openf(p.address)
+		conn, err := p.openf(p.address, p.timeout)
 		if err != nil {
 			return nil, err
 		}
@@ -149,10 +164,10 @@ func (p *pool) get() (*Buffer, error) {
 	return b, nil
 }
 
-func open(address string) (Connection, error) {
-	dialer := &net.Dialer{Timeout: 3 * time.Second}
+func open(address string, timeout time.Duration) (Connection, error) {
+	dialer := &net.Dialer{Timeout: timeout}
 
-	ctx, cancel := scope.TTL(3 * time.Second)
+	ctx, cancel := scope.TTL(timeout)
 	defer cancel()
 
 	switch strings.HasPrefix(address, "/") {

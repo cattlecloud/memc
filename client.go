@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"cattlecloud.net/go/memc/iopool"
+	"github.com/shoenig/lang"
 )
 
 // A Client is used for making network requests to memcached instances.
@@ -17,6 +18,7 @@ import (
 // manage data in memcached.
 type Client struct {
 	timeout    time.Duration
+	iotimeout  time.Duration
 	expiration time.Duration
 	idle       int
 	now        func() time.Time
@@ -61,11 +63,27 @@ func SetIdleConnections(count int) ClientOption {
 // connection to the memached instance(s).
 //
 // If unset the default timeout is 5 seconds.
+//
+// A non-positive timeout is ignored, falling back to the default.
 func SetDialTimeout(timeout time.Duration) ClientOption {
 	return func(c *Client) {
 		c.lock.Lock()
 		defer c.lock.Unlock()
-		c.timeout = timeout
+		c.timeout = lang.Maybe(timeout > 0, timeout, defaultDialTimeout)
+	}
+}
+
+// SetIOTimeout adjusts the amount of time to wait on read/write operations
+// against an established connection.
+//
+// If unset, no deadline is applied (0), meaning operations may block
+// indefinitely on a stalled connection. Set a positive duration to bound each
+// request's I/O. A non-positive timeout disables the deadline.
+func SetIOTimeout(timeout time.Duration) ClientOption {
+	return func(c *Client) {
+		c.lock.Lock()
+		defer c.lock.Unlock()
+		c.iotimeout = lang.Maybe(timeout >= 0, timeout, 0)
 	}
 }
 
@@ -106,6 +124,7 @@ const (
 	defaultDialTimeout = 5 * time.Second
 	defaultExpiration  = 1 * time.Hour
 	defaultIdleCount   = 1
+	defaultIOTimeout   = 0
 )
 
 // New creates a new Client capable of sharding across the given set of
@@ -117,6 +136,7 @@ func New(instances []string, opts ...ClientOption) *Client {
 	c := new(Client)
 	c.addrs = instances
 	c.timeout = defaultDialTimeout
+	c.iotimeout = defaultIOTimeout
 	c.expiration = defaultExpiration
 	c.idle = defaultIdleCount
 	c.now = time.Now
@@ -125,7 +145,7 @@ func New(instances []string, opts ...ClientOption) *Client {
 		opt(c)
 	}
 
-	c.pools = iopool.New(c.addrs, c.idle)
+	c.pools = iopool.New(c.addrs, c.idle, c.timeout)
 	return c
 }
 
@@ -174,6 +194,15 @@ func (c *Client) do(key string, f func(*iopool.Buffer) error) error {
 	if err != nil {
 		return err
 	}
+
+	if c.iotimeout > 0 {
+		if derr := conn.SetDeadline(c.now().Add(c.iotimeout)); derr != nil {
+			conn.SetHealth(derr)
+			c.setConn(key, conn)
+			return derr
+		}
+	}
+
 	err = f(conn)
 	conn.SetHealth(err)
 	c.setConn(key, conn)

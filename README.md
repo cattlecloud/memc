@@ -129,6 +129,29 @@ client := memc.New(
 )
 ```
 
+##### Configuring timeouts.
+
+The dial timeout controls how long to wait while establishing a connection to a
+memcached instance. A non-positive value falls back to the default of 5 seconds.
+
+```go
+client := memc.New(
+  // ...
+  SetDialTimeout(2 * time.Second),
+)
+```
+
+The I/O timeout bounds each request's read/write operations on an established
+connection. It is disabled by default (0), meaning a stalled connection may
+block indefinitely unless configured.
+
+```go
+client := memc.New(
+  // ...
+  SetIOTimeout(10 * time.Second),
+)
+```
+
 ##### Closing the client.
 
 The `Client` can be closed so that idle connections are closed and no longer
