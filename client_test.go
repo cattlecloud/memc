@@ -55,6 +55,25 @@ func Test_SetIOTimeout(t *testing.T) {
 	})
 }
 
+func Test_New_default_instance(t *testing.T) {
+	t.Parallel()
+
+	t.Run("nil", func(t *testing.T) {
+		c := New(nil)
+		must.Eq(t, []string{defaultInstance}, c.addrs)
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		c := New([]string{})
+		must.Eq(t, []string{defaultInstance}, c.addrs)
+	})
+
+	t.Run("provided", func(t *testing.T) {
+		c := New([]string{"localhost:11211"})
+		must.Eq(t, []string{"localhost:11211"}, c.addrs)
+	})
+}
+
 func Test_SetDefaultTTL(t *testing.T) {
 	t.Parallel()
 

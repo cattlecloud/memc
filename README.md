@@ -39,6 +39,9 @@ client := memc.New(
 )
 ```
 
+If no instances are provided, the client defaults to the local memcached
+instance at `127.0.0.1:11211`.
+
 ##### Setting a value in memcached.
 
 ```go
