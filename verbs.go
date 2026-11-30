@@ -22,6 +22,7 @@ var (
 	ErrNotFound     = errors.New("memc: item not found")
 	ErrConflict     = errors.New("memc: CAS conflict")
 	ErrExpiration   = errors.New("memc: expiration ttl is not valid")
+	ErrFlushDelay   = errors.New("memc: flush delay is not valid")
 	ErrClientClosed = errors.New("memc: client has been closed")
 	ErrNegativeInc  = errors.New("memc: increment delta must be non-negative")
 	ErrNonNumeric   = errors.New("memc: cannot increment non-numeric value")
@@ -713,7 +714,9 @@ func getPayloadWithCAS(r *bufio.Reader) ([]byte, uint64, error) {
 // Flush will delete all items from memcached.
 //
 // The timeout parameter is optional. A timeout of 0 means flush right now.
-// A non-zero timeout will delay the flush by that many seconds.
+// A non-zero timeout up to 30 days will delay the flush by that many seconds.
+// A timeout greater than 30 days is treated as an absolute Unix timestamp.
+// A timeout less than 1 second (other than 0) returns ErrFlushDelay.
 //
 // Note: this operation is performed on a single memcached server, even when
 // the Client is configured with multiple server addresses. This is intentional,
@@ -721,7 +724,7 @@ func getPayloadWithCAS(r *bufio.Reader) ([]byte, uint64, error) {
 // single memcached instance.
 func (c *Client) Flush(timeout time.Duration) error {
 	return c.do("", func(conn *iopool.Buffer) error {
-		expiration, err := c.seconds(timeout)
+		expiration, err := c.flushDelay(timeout)
 		if err != nil {
 			return err
 		}

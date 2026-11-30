@@ -164,6 +164,47 @@ func Test_seconds(t *testing.T) {
 	})
 }
 
+func Test_flushDelay(t *testing.T) {
+	t.Parallel()
+
+	c := &Client{
+		now: func() time.Time {
+			// January 23rd, 2026, 10:24:00 AM
+			return time.Date(2026, 1, 23, 10, 24, 0, 0, time.UTC)
+		},
+	}
+
+	t.Run("zero", func(t *testing.T) {
+		s, err := c.flushDelay(0)
+		must.NoError(t, err)
+		must.Zero(t, s)
+	})
+
+	t.Run("millis", func(t *testing.T) {
+		_, err := c.flushDelay(250 * time.Millisecond)
+		must.ErrorIs(t, err, ErrFlushDelay)
+	})
+
+	t.Run("negative", func(t *testing.T) {
+		_, err := c.flushDelay(-time.Second)
+		must.ErrorIs(t, err, ErrFlushDelay)
+	})
+
+	t.Run("seconds", func(t *testing.T) {
+		s, err := c.flushDelay(4 * time.Second)
+		must.NoError(t, err)
+		must.Eq(t, 4, s)
+	})
+
+	t.Run("longer", func(t *testing.T) {
+		ttl := 30 * 24 * time.Hour
+		fix := ttl + (1 * time.Second)
+		s, err := c.flushDelay(fix)
+		must.NoError(t, err)
+		must.Eq(t, 1771755841, s) // February 22, 2026 10:24:01 AM
+	})
+}
+
 func Test_check(t *testing.T) {
 	t.Parallel()
 
