@@ -170,7 +170,8 @@ func (c *Client) Close() error {
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
-	return c.pools.Close()
+	c.pools.Close()
+	return nil
 }
 
 // seconds returns the number of seconds until expiration, unless the

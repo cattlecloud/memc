@@ -223,8 +223,7 @@ func TestCollection_GetCloseReturn(t *testing.T) {
 	conn, err := c.Get("abc123")
 	must.NoError(t, err)
 
-	err = c.Close()
-	must.NoError(t, err)
+	c.Close()
 
 	c.Return("abc123", conn)
 }

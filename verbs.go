@@ -23,11 +23,15 @@ var (
 	ErrConflict     = errors.New("memc: CAS conflict")
 	ErrExpiration   = errors.New("memc: expiration ttl is not valid")
 	ErrFlushDelay   = errors.New("memc: flush delay is not valid")
-	ErrClientClosed = errors.New("memc: client has been closed")
 	ErrNegativeInc  = errors.New("memc: increment delta must be non-negative")
 	ErrNonNumeric   = errors.New("memc: cannot increment non-numeric value")
 	ErrCommandIssue = errors.New("memc: got command error response")
 )
+
+// ErrClientClosed is returned by operations after the Client has been closed.
+// It aliases iopool.ErrClientClosed so the error compares equal across the
+// package boundary.
+var ErrClientClosed = iopool.ErrClientClosed
 
 // benign reports whether err represents a normal, expected memcached response
 // (or no error at all), meaning the underlying connection is still in a clean,
