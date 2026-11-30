@@ -125,16 +125,20 @@ const (
 	defaultExpiration  = 1 * time.Hour
 	defaultIdleCount   = 1
 	defaultIOTimeout   = 0
+	defaultInstance    = "127.0.0.1:11211"
 )
 
 // New creates a new Client capable of sharding across the given set of
 // instances and pooling connections to each instance.
 //
+// If no instances are provided, the client defaults to the local memcached
+// instance at 127.0.0.1:11211.
+//
 // Certain behaviors can be configured by specifying one or more ClientOption
 // options.
 func New(instances []string, opts ...ClientOption) *Client {
 	c := new(Client)
-	c.addrs = instances
+	c.addrs = lang.Maybe(len(instances) > 0, instances, []string{defaultInstance})
 	c.timeout = defaultDialTimeout
 	c.iotimeout = defaultIOTimeout
 	c.expiration = defaultExpiration
