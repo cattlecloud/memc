@@ -208,7 +208,9 @@ func (c *Client) do(key string, f func(*iopool.Buffer) error) error {
 	}
 
 	err = f(conn)
-	conn.SetHealth(err)
+	if !benign(err) {
+		conn.SetHealth(err)
+	}
 	c.setConn(key, conn)
 	return err
 }
