@@ -653,7 +653,7 @@ func getPayload(r *bufio.Reader) ([]byte, error) {
 	if _, err = io.ReadFull(r, payload); err != nil {
 		return nil, err
 	}
-	payload = payload[0:size] // chop \r\n
+	payload = payload[:size:size] // chop \r\n and cap capacity
 
 	// read the trailing line ("END\r\n")
 	b, err = r.ReadSlice('\n')
@@ -697,7 +697,7 @@ func getPayloadWithCAS(r *bufio.Reader) ([]byte, uint64, error) {
 	if _, err = io.ReadFull(r, payload); err != nil {
 		return nil, 0, err
 	}
-	payload = payload[0:size] // chop \r\n
+	payload = payload[:size:size] // chop \r\n and cap capacity
 
 	// read the trailing line ("END\r\n")
 	b, err = r.ReadSlice('\n')

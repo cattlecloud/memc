@@ -4,6 +4,7 @@
 package memc
 
 import (
+	"bufio"
 	"errors"
 	"io"
 	"math"
@@ -110,6 +111,27 @@ func Test_benign(t *testing.T) {
 
 	t.Run("unexpected", func(t *testing.T) {
 		must.False(t, benign(unexpected([]byte("SERVER_ERROR\r\n"))))
+	})
+}
+
+func Test_getPayload_capacity(t *testing.T) {
+	t.Parallel()
+
+	t.Run("get", func(t *testing.T) {
+		r := bufio.NewReader(strings.NewReader("VALUE foo 0 5\r\nhello\r\nEND\r\n"))
+		b, err := getPayload(r)
+		must.NoError(t, err)
+		must.Eq(t, []byte("hello"), b)
+		must.Eq(t, len(b), cap(b))
+	})
+
+	t.Run("gets", func(t *testing.T) {
+		r := bufio.NewReader(strings.NewReader("VALUE foo 0 5 99\r\nhello\r\nEND\r\n"))
+		b, cas, err := getPayloadWithCAS(r)
+		must.NoError(t, err)
+		must.Eq(t, uint64(99), cas)
+		must.Eq(t, []byte("hello"), b)
+		must.Eq(t, len(b), cap(b))
 	})
 }
 
