@@ -177,19 +177,29 @@ func (c *Client) Close() error {
 // expiration is more than 30 days (2_592_000 seconds), in which case the
 // absolute timestamp is used and expected by the memcached instance
 func (c *Client) seconds(expiration time.Duration) (int, error) {
+	return c.duration(expiration, ErrExpiration)
+}
+
+// flushDelay returns the number of seconds to wait before flushing, unless the
+// delay is more than 30 days (2_592_000 seconds), in which case the absolute
+// timestamp is used and expected by the memcached instance
+func (c *Client) flushDelay(timeout time.Duration) (int, error) {
+	return c.duration(timeout, ErrFlushDelay)
+}
+
+// duration converts a duration into the value expected by the memcached
+// instance, returning the given invalid error when the duration is non-zero
+// but less than one second.
+func (c *Client) duration(d time.Duration, invalid error) (int, error) {
 	switch {
-	case expiration == 0:
+	case d == 0:
 		return 0, nil
-	case expiration < 1*time.Second:
-		return 0, ErrExpiration
-	case expiration > 2_592_000*time.Second:
-		unix := c.now()
-		later := unix.Add(expiration)
-		s := int(later.Unix())
-		return s, nil
+	case d < 1*time.Second:
+		return 0, invalid
+	case d > 2_592_000*time.Second:
+		return int(c.now().Add(d).Unix()), nil
 	default:
-		s := int(expiration.Seconds())
-		return s, nil
+		return int(d.Seconds()), nil
 	}
 }
 
