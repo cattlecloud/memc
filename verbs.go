@@ -28,6 +28,27 @@ var (
 	ErrCommandIssue = errors.New("memc: got command error response")
 )
 
+// benign reports whether err represents a normal, expected memcached response
+// (or no error at all), meaning the underlying connection is still in a clean,
+// reusable state. A non-benign error indicates a transport or protocol failure
+// and the connection should be discarded rather than returned to the pool.
+func benign(err error) bool {
+	switch {
+	case err == nil:
+		return true
+
+	case errors.Is(err, ErrCacheMiss),
+		errors.Is(err, ErrNotStored),
+		errors.Is(err, ErrNotFound),
+		errors.Is(err, ErrConflict),
+		errors.Is(err, ErrNonNumeric):
+		return true
+
+	default:
+		return false
+	}
+}
+
 // CAS represents a Compare-And-Swap token used for optimistic locking.
 // It is returned by Gets and must be provided to CompareAndSwap to atomically update a value.
 type CAS uint64

@@ -4,6 +4,8 @@
 package memc
 
 import (
+	"errors"
+	"io"
 	"math"
 	"strings"
 	"testing"
@@ -71,6 +73,43 @@ func Test_New_default_instance(t *testing.T) {
 	t.Run("provided", func(t *testing.T) {
 		c := New([]string{"localhost:11211"})
 		must.Eq(t, []string{"localhost:11211"}, c.addrs)
+	})
+}
+
+func Test_benign(t *testing.T) {
+	t.Parallel()
+
+	t.Run("nil", func(t *testing.T) {
+		must.True(t, benign(nil))
+	})
+
+	t.Run("cache miss", func(t *testing.T) {
+		must.True(t, benign(ErrCacheMiss))
+	})
+
+	t.Run("not stored", func(t *testing.T) {
+		must.True(t, benign(ErrNotStored))
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		must.True(t, benign(ErrNotFound))
+	})
+
+	t.Run("conflict", func(t *testing.T) {
+		must.True(t, benign(ErrConflict))
+	})
+
+	t.Run("non numeric", func(t *testing.T) {
+		must.True(t, benign(ErrNonNumeric))
+	})
+
+	t.Run("transport", func(t *testing.T) {
+		must.False(t, benign(io.EOF))
+		must.False(t, benign(errors.New("boom")))
+	})
+
+	t.Run("unexpected", func(t *testing.T) {
+		must.False(t, benign(unexpected([]byte("SERVER_ERROR\r\n"))))
 	})
 }
 
