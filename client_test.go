@@ -142,6 +142,16 @@ func Test_SetDefaultTTL(t *testing.T) {
 	must.Eq(t, 2*time.Hour, c.expiration)
 }
 
+func Test_Client_closed(t *testing.T) {
+	t.Parallel()
+
+	c := New(nil)
+	_ = c.Close()
+
+	_, err := c.Get[string]("key")
+	must.ErrorIs(t, err, ErrClientClosed)
+}
+
 func Test_seconds(t *testing.T) {
 	t.Parallel()
 

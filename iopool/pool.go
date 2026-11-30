@@ -107,11 +107,10 @@ func (c *Collection) Return(key string, conn *Buffer) {
 	choice.free(conn)
 }
 
-func (c *Collection) Close() error {
+func (c *Collection) Close() {
 	for _, p := range c.pools {
 		p.close()
 	}
-	return nil
 }
 
 const closed = -1
