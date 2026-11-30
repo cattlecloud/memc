@@ -1,11 +1,12 @@
 # memc
 
+[![Go Reference](https://pkg.go.dev/badge/cattlecloud.net/go/memc.svg)](https://pkg.go.dev/cattlecloud.net/go/memc)
+[![License](https://img.shields.io/github/license/cattlecloud/memc?color=7C00D8&style=flat-square&label=License)](https://github.com/cattlecloud/memc/blob/main/LICENSE)
+[![Build](https://img.shields.io/github/actions/workflow/status/cattlecloud/memc/ci.yaml?style=flat-square&color=0FAA07&label=Tests)](https://github.com/cattlecloud/memc/actions/workflows/ci.yaml)
+
 `memc` is a modern and generics enabled memcached client library for Go.
 
 _requires go1.27+_
-
-August 2026:
-(!) This package was refactored to make use of generic methods in Go 1.27.
 
 ### Getting Started
 
